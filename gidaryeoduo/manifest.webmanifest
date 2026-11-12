@@ -1,0 +1,14 @@
+{
+  "name": "기다려두오",
+  "short_name": "기다려두오",
+  "description": "이걸 먹으려고 몇 분까지 기다릴 가치가 있을까? 기다릴 가치 지수",
+  "lang": "ko",
+  "start_url": "./#home",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef1ed",
+  "theme_color": "#14211c",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

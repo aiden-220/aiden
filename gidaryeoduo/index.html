@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>기다려두오</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#14211c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: 한 열짜리 모바일 앱. 대기 번호표(티켓) 모티프 — 큰 지수 숫자 + 대기/의향 눈금자 */
+:root {
+  --bg: #eef1ed;          /* 대기줄 바닥 같은 회녹색 종이 */
+  --surface: #ffffff;
+  --ink: #14211c;
+  --muted: #5d6b64;
+  --line: #d5dcd6;
+  --signal: #ffc531;       /* 번호표 전광판 노랑 */
+  --signal-ink: #14211c;
+  --board: #14211c;        /* 전광판 바탕 */
+  --board-fg: #f3f6f2;
+  --worth: #17845a;
+  --ok: #2f6fcf;
+  --meh: #a86c12;
+  --bubble: #c23a33;
+  --worth-bg: #e2f3ea;
+  --ok-bg: #e5eefb;
+  --meh-bg: #f8eedb;
+  --bubble-bg: #f9e3e1;
+  --font-display: "Do Hyeon", "IBM Plex Sans KR", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-num: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1714; --surface: #18231f; --ink: #e8eee9; --muted: #9aa9a1; --line: #2a3832;
+    --signal: #ffc531; --signal-ink: #14211c; --board: #0a110e; --board-fg: #f3f6f2;
+    --worth: #4fc58e; --ok: #6ea3f0; --meh: #e0a649; --bubble: #f0756d;
+    --worth-bg: #173a2b; --ok-bg: #1b2c45; --meh-bg: #3a2c14; --bubble-bg: #42201d;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1714; --surface: #18231f; --ink: #e8eee9; --muted: #9aa9a1; --line: #2a3832;
+  --signal: #ffc531; --signal-ink: #14211c; --board: #0a110e; --board-fg: #f3f6f2;
+  --worth: #4fc58e; --ok: #6ea3f0; --meh: #e0a649; --bubble: #f0756d;
+  --worth-bg: #173a2b; --ok-bg: #1b2c45; --meh-bg: #3a2c14; --bubble-bg: #42201d;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--board); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+.wrap {
+  max-width: 520px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+
+/* 상단 전광판 */
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--board); color: var(--board-fg); }
+.top .wrap { display: flex; align-items: center; gap: 12px; padding-block: 12px; }
+.brand { font-family: var(--font-display); font-size: 26px; line-height: 1; letter-spacing: 0.5px; color: var(--signal); text-decoration: none; }
+.place { font-size: 13px; color: var(--board-fg); opacity: .8; margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.place b { color: var(--board-fg); opacity: 1; font-weight: 500; }
+.back { background: none; border: 0; color: var(--board-fg); padding: 4px 8px 4px 0; font-size: 22px; line-height: 1; }
+
+main { padding-block: 16px 120px; display: flex; flex-direction: column; gap: 16px; }
+.sample { font-size: 12px; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 8px; padding: 8px 12px; }
+
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+h1 { font-family: var(--font-display); font-weight: 400; font-size: 30px; line-height: 1.15; }
+h2 { font-family: var(--font-display); font-weight: 400; font-size: 22px; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; color: var(--muted); font-weight: 500; }
+.lead { color: var(--muted); margin: 4px 0 0; }
+
+/* 정렬 칩 */
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* 가게 카드 = 번호표 */
+.list { display: flex; flex-direction: column; gap: 10px; }
+.ticket {
+  display: grid; grid-template-columns: 84px 1fr; text-align: left;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 0; overflow: hidden; width: 100%;
+}
+.ticket:hover { border-color: var(--muted); }
+.stub {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 12px 6px; border-right: 2px dashed var(--line); position: relative;
+}
+.stub .idx { font-family: var(--font-num); font-weight: 600; font-size: 24px; line-height: 1; }
+.stub .lbl { font-size: 11px; color: var(--muted); }
+.body { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.row { display: flex; align-items: baseline; gap: 8px; justify-content: space-between; }
+.name { font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu { font-size: 13px; color: var(--muted); }
+.verdict { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.v-worth { color: var(--worth); background: var(--worth-bg); }
+.v-ok { color: var(--ok); background: var(--ok-bg); }
+.v-meh { color: var(--meh); background: var(--meh-bg); }
+.v-bubble { color: var(--bubble); background: var(--bubble-bg); }
+.v-none { color: var(--muted); background: var(--bg); }
+.t-worth .idx { color: var(--worth); } .t-ok .idx { color: var(--ok); } .t-meh .idx { color: var(--meh); } .t-bubble .idx { color: var(--bubble); } .t-none .idx { color: var(--muted); }
+
+/* 눈금자: 0~180분 위에 지금 대기(막대)와 의향 중앙값(깃발) */
+.ruler { position: relative; height: 22px; }
+.ruler .track { position: absolute; left: 0; right: 0; top: 8px; height: 6px; border-radius: 3px; background: var(--bg); }
+.ruler .fill { position: absolute; left: 0; top: 8px; height: 6px; border-radius: 3px; }
+.ruler .flag { position: absolute; top: 2px; width: 2px; height: 18px; background: var(--ink); }
+.ruler .flag::after { content: ""; position: absolute; left: 2px; top: 0; border-left: 7px solid var(--ink); border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.legend .num { color: var(--ink); font-weight: 600; }
+.ruler-scale { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); font-family: var(--font-num); }
+
+/* 상세 전광판 */
+.board { background: var(--board); color: var(--board-fg); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.board .big { font-family: var(--font-num); font-weight: 600; font-size: 64px; line-height: 1; color: var(--signal); }
+.board .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.board .cell { border: 1px solid rgba(243,246,242,.18); border-radius: 8px; padding: 10px 12px; }
+.board .cell .k { font-size: 12px; opacity: .75; }
+.board .cell .v { font-family: var(--font-num); font-size: 26px; font-weight: 600; }
+.board .cell .v small { font-size: 14px; font-weight: 500; opacity: .8; }
+.board .verdict { align-self: flex-start; font-size: 14px; padding: 4px 10px; }
+.board .note { font-size: 13px; opacity: .8; margin: 0; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.hist { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; align-items: end; height: 110px; }
+.hist .bar { background: var(--ok); border-radius: 4px 4px 0 0; min-height: 2px; position: relative; }
+.hist .bar.mid { background: var(--signal); }
+.hist .bar span { position: absolute; top: -18px; left: 0; right: 0; text-align: center; font-size: 11px; font-family: var(--font-num); color: var(--muted); }
+.hist-x { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; font-size: 10px; color: var(--muted); text-align: center; font-family: var(--font-num); }
+.feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.feed li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.feed li:first-child { border-top: 0; }
+.feed .when { font-size: 12px; color: var(--muted); }
+.badge-v { font-size: 11px; border-radius: 4px; padding: 1px 6px; margin-left: 6px; }
+.b-gps { background: var(--worth-bg); color: var(--worth); }
+.b-receipt { background: var(--ok-bg); color: var(--ok); }
+.b-none { background: var(--bg); color: var(--muted); }
+
+/* 버튼 */
+.btn { border: 0; border-radius: 10px; padding: 14px 18px; font-weight: 700; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn-primary { background: var(--signal); color: var(--signal-ink); }
+.btn-ghost { background: var(--surface); border: 1px solid var(--line); }
+.btn-block { width: 100%; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* 하단 고정 CTA + 탭 */
+.dock {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
+  background: var(--surface); border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.dock .wrap { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding-block: 8px; }
+.tab { background: none; border: 0; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; }
+.tab svg { width: 22px; height: 22px; }
+.tab[aria-current="page"] { color: var(--ink); font-weight: 700; }
+.fab.off { visibility: hidden; }
+.fab { background: var(--signal); color: var(--signal-ink); border: 0; border-radius: 999px; padding: 12px 20px; font-weight: 700; font-size: 15px; white-space: nowrap; box-shadow: 0 4px 14px rgba(20,33,28,.25); }
+
+/* 인증 플로우 */
+.steps { display: flex; gap: 6px; }
+.steps i { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+.steps i.on { background: var(--signal); }
+.timer { font-family: var(--font-num); font-size: 13px; color: var(--muted); }
+.pick { display: flex; flex-direction: column; gap: 8px; }
+.opt { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.opt[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.opt .t { font-weight: 700; }
+.opt .s { font-size: 13px; color: var(--muted); }
+.opt .r { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.dial { text-align: center; }
+.dial .val { font-family: var(--font-num); font-size: 56px; font-weight: 600; line-height: 1.1; }
+.dial .val small { font-size: 20px; }
+.dial .say { color: var(--muted); min-height: 1.5em; }
+input[type="range"] { width: 100%; accent-color: var(--ink); height: 32px; }
+.quick { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.status { font-size: 14px; border-radius: 8px; padding: 10px 12px; }
+.status.good { background: var(--worth-bg); color: var(--worth); }
+.status.warn { background: var(--meh-bg); color: var(--meh); }
+.done { text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.done .pts { font-family: var(--font-num); font-size: 44px; font-weight: 600; color: var(--worth); }
+
+/* 마이 */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.stat .v { font-family: var(--font-num); font-size: 24px; font-weight: 600; }
+.stat .k { font-size: 12px; color: var(--muted); }
+.badges { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.bdg { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--surface); }
+.bdg.off { opacity: .45; }
+.bdg .t { font-weight: 700; }
+.bdg .s { font-size: 12px; color: var(--muted); }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-size: 14px; z-index: 20; max-width: calc(100% - 32px); }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+@media (prefers-reduced-motion: no-preference) {
+  .view { animation: in .18s ease-out; }
+  @keyframes in { from { transform: translateY(6px); opacity: .6; } to { transform: none; opacity: 1; } }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <button class="back" id="back" aria-label="뒤로" hidden>←</button>
+    <a class="brand" href="#home">기다려두오</a>
+    <span class="place">📍 <b>성수동</b></span>
+  </div>
+</header>
+
+<main class="wrap" id="app"></main>
+
+<nav class="dock" id="dock">
+  <div class="wrap">
+    <button class="tab" id="tab-home" data-go="#home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>웨이팅 맛집
+    </button>
+    <button class="fab" id="fab" data-go="#check">줄 서는 중이에요</button>
+    <button class="tab" id="tab-me" data-go="#me">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>내 기록
+    </button>
+  </div>
+</nav>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ───────── 설정 ───────── */
+const MAX_MIN = 180;                 // 입력 상한 3시간 (어뷰징 방지)
+const FRESH_MIN = 90;                // 이 시간 안의 대기 제보만 '지금 대기'로 사용
+const GPS_RADIUS_M = 150;            // 매장 반경 안이면 위치 인증
+const WEIGHT = { gps: 1.0, receipt: 1.2, none: 0.4 };   // 인증 수단별 가중치
+const STORE_KEY = 'gidaryeoduo.v1';
+
+/* ───────── 샘플 데이터 (가상의 가게) ───────── */
+const PLACES = [
+  { id: 'soltong',  name: '솔통 소금빵',      menu: '갓 구운 소금빵',    cat: '베이커리', lat: 37.5447, lng: 127.0561, willMu: 70,  waitMu: 35 },
+  { id: 'gukbap',   name: '성수 돌판국밥',     menu: '수육국밥',          cat: '한식',     lat: 37.5436, lng: 127.0548, willMu: 45,  waitMu: 55 },
+  { id: 'menya',    name: '멘야 이치고',       menu: '토리파이탄 라멘',    cat: '라멘',     lat: 37.5452, lng: 127.0572, willMu: 95,  waitMu: 40 },
+  { id: 'bagel',    name: '뚝도 베이글하우스',  menu: '쪽파 크림치즈 베이글', cat: '베이커리', lat: 37.5429, lng: 127.0583, willMu: 40,  waitMu: 70 },
+  { id: 'galbi',    name: '연탄 숯불갈비 서울숲', menu: '돼지 양념갈비',     cat: '고기',     lat: 37.5441, lng: 127.0412, willMu: 85,  waitMu: 60 },
+  { id: 'pasta',    name: '오스테리아 성수',    menu: '트러플 생면 파스타',  cat: '양식',     lat: 37.5463, lng: 127.0539, willMu: 60,  waitMu: 30 },
+  { id: 'dumpling', name: '만두방 아뜰리에',    menu: '새우 샤오롱바오',    cat: '중식',     lat: 37.5419, lng: 127.0566, willMu: 110, waitMu: 50 },
+  { id: 'icecream', name: '젤라또 팩토리 1호',  menu: '피스타치오 젤라또',   cat: '디저트',   lat: 37.5457, lng: 127.0596, willMu: 25,  waitMu: 45 },
+  { id: 'omakase',  name: '스시 카이 성수',     menu: '런치 오마카세',      cat: '일식',     lat: 37.5433, lng: 127.0527, willMu: 120, waitMu: 0, stale: true },
+];
+
+function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+function gauss(r) { let u = 0, v = 0; while (!u) u = r(); while (!v) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const round5 = v => Math.round(v / 5) * 5;
+
+function seedReports() {
+  const now = Date.now(), out = [];
+  PLACES.forEach((p, i) => {
+    const r = rng(1000 + i * 77);
+    const n = 14 + Math.floor(r() * 26);
+    for (let k = 0; k < n; k++) {
+      const ago = p.stale ? (3 + r() * 14 * 24) * 60 : (k === 0 ? 5 + r() * 30 : r() * 14 * 24 * 60);
+      const ver = r() < 0.55 ? 'gps' : (r() < 0.5 ? 'receipt' : 'none');
+      out.push({
+        rid: p.id, ts: now - ago * 60000, seed: true, ver,
+        wait: clamp(round5(p.waitMu + gauss(r) * 12), 0, MAX_MIN),
+        willing: clamp(round5(p.willMu + gauss(r) * 25), 0, MAX_MIN),
+      });
+    }
+  });
+  return out;
+}
+
+/* ───────── 저장소 (이 기기에만 저장) ───────── */
+function load() {
+  try { const raw = localStorage.getItem(STORE_KEY); if (raw) return JSON.parse(raw); } catch (e) {}
+  return { mine: [], points: 0 };
+}
+function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} }
+const state = load();
+const SEED = seedReports();
+const allReports = () => SEED.concat(state.mine);
+
+/* ───────── 지수 계산 ───────── */
+function weightedMedian(items) {           // items: [{v, w}]
+  if (!items.length) return null;
+  const s = items.slice().sort((a, b) => a.v - b.v);
+  const total = s.reduce((t, x) => t + x.w, 0);
+  let acc = 0;
+  for (const x of s) { acc += x.w; if (acc >= total / 2) return x.v; }
+  return s[s.length - 1].v;
+}
+function stats(pid) {
+  const rs = allReports().filter(r => r.rid === pid).sort((a, b) => b.ts - a.ts);
+  const willing = weightedMedian(rs.map(r => ({ v: r.willing, w: WEIGHT[r.ver] })));
+  const fresh = rs.filter(r => Date.now() - r.ts < FRESH_MIN * 60000);
+  const wait = fresh.length ? weightedMedian(fresh.slice(0, 5).map(r => ({ v: r.wait, w: WEIGHT[r.ver] }))) : null;
+  const lastWaitAt = fresh.length ? fresh[0].ts : null;
+  const verifiedN = rs.filter(r => r.ver !== 'none').length;
+  let index = null;
+  if (wait != null && willing != null) index = wait <= 5 ? Infinity : willing / wait;
+  return { rs, n: rs.length, verifiedN, willing, wait, lastWaitAt, index, verdict: verdictOf(index, rs.length) };
+}
+function verdictOf(idx, n) {
+  if (n < 5) return { key: 'none', label: '데이터 모으는 중' };
+  if (idx == null) return { key: 'none', label: '지금 대기 정보 없음' };
+  if (idx === Infinity) return { key: 'worth', label: '🔥 지금 바로 가세요' };
+  if (idx >= 1.5) return { key: 'worth', label: '🔥 기다릴 가치 높음' };
+  if (idx >= 1.0) return { key: 'ok', label: '👍 기다릴 만함' };
+  if (idx >= 0.7) return { key: 'meh', label: '🤔 애매해요' };
+  return { key: 'bubble', label: '😐 거품 주의' };
+}
+const fmtIdx = i => i == null ? '–' : i === Infinity ? 'GO' : i.toFixed(1);
+function ago(ts) {
+  const m = Math.round((Date.now() - ts) / 60000);
+  if (m < 1) return '방금'; if (m < 60) return m + '분 전';
+  const h = Math.round(m / 60); if (h < 24) return h + '시간 전';
+  return Math.round(h / 24) + '일 전';
+}
+const VER_LABEL = { gps: '위치 인증', receipt: '번호표·영수증', none: '미인증' };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function ruler(st) {
+  const pct = v => (clamp(v, 0, MAX_MIN) / MAX_MIN * 100).toFixed(1) + '%';
+  const fillColor = st.wait == null ? 'var(--line)' : (st.willing >= st.wait ? 'var(--worth)' : 'var(--bubble)');
+  return `<div class="ruler" aria-hidden="true">
+      <div class="track"></div>
+      ${st.wait != null ? `<div class="fill" style="width:${pct(st.wait)};background:${fillColor}"></div>` : ''}
+      ${st.willing != null ? `<div class="flag" style="left:${pct(st.willing)}"></div>` : ''}
+    </div>`;
+}
+
+/* ───────── 화면: 홈 ───────── */
+let sortBy = 'index';
+function viewHome() {
+  const rows = PLACES.map(p => ({ p, st: stats(p.id) }));
+  const key = r => sortBy === 'index' ? (r.st.index == null ? -1 : r.st.index === Infinity ? 99 : r.st.index)
+                 : sortBy === 'wait' ? -(r.st.wait == null ? 999 : r.st.wait)
+                 : r.st.n;
+  rows.sort((a, b) => key(b) - key(a));
+  return `
+    <div class="sample">샘플 데이터로 보는 프로토타입이에요. 가게 이름과 수치는 모두 가상입니다. 내가 남긴 평가는 이 기기에만 저장돼요.</div>
+    <section>
+      <p class="eyebrow">성수동 웨이팅 맛집 ${PLACES.length}곳</p>
+      <h1>지금 줄 설 가치가 있는 곳</h1>
+      <p class="lead">가치 지수 = 사람들이 기다릴 의향(중앙값) ÷ 지금 대기 시간. 1.0보다 크면 기다릴 만해요.</p>
+    </section>
+    <div class="chips" role="group" aria-label="정렬">
+      ${[['index', '가치 지수순'], ['wait', '대기 짧은순'], ['n', '평가 많은순']].map(([k, l]) =>
+        `<button class="chip" data-sort="${k}" aria-pressed="${sortBy === k}">${l}</button>`).join('')}
+    </div>
+    <div class="legend"><span>━ 막대 = 지금 대기</span><span>▶ 깃발 = 기다릴 의향</span><span>눈금 0–180분</span></div>
+    <div class="list">
+      ${rows.map(({ p, st }) => `
+        <button class="ticket t-${st.verdict.key}" data-go="#r-${p.id}">
+          <div class="stub"><span class="lbl">가치 지수</span><span class="idx">${fmtIdx(st.index)}</span></div>
+          <div class="body">
+            <div class="row"><span class="name">${esc(p.name)}</span><span class="verdict v-${st.verdict.key}">${st.verdict.label}</span></div>
+            <div class="menu">${esc(p.menu)} · ${esc(p.cat)}</div>
+            ${ruler(st)}
+            <div class="legend">
+              <span>지금 <span class="num">${st.wait == null ? '–' : st.wait + '분'}</span></span>
+              <span>의향 <span class="num">${st.willing}분</span></span>
+              <span>평가 <span class="num">${st.n}</span></span>
+            </div>
+          </div>
+        </button>`).join('')}
+    </div>`;
+}
+
+/* ───────── 화면: 가게 상세 ───────── */
+function viewPlace(id) {
+  const p = PLACES.find(x => x.id === id);
+  if (!p) return viewHome();
+  const st = stats(id);
+  const bins = [0, 0, 0, 0, 0, 0];
+  st.rs.forEach(r => bins[Math.min(5, Math.floor(r.willing / 30))]++);
+  const maxBin = Math.max(...bins, 1);
+  const midBin = st.willing == null ? -1 : Math.min(5, Math.floor(st.willing / 30));
+  const note = st.wait == null
+    ? `최근 ${FRESH_MIN}분 동안 대기 제보가 없어요. 지금 줄 서 있다면 첫 제보를 남겨주세요.`
+    : st.index === Infinity ? `지금 대기가 거의 없어요. 평소엔 ${st.willing}분까지 기다리는 곳이에요.`
+    : `사람들은 이 메뉴를 위해 ${st.willing}분까지 기다릴 수 있다고 했어요. 지금은 ${st.wait}분 대기예요.`;
+  return `
+    <section>
+      <p class="eyebrow">${esc(p.cat)} · ${esc(p.menu)}</p>
+      <h1>${esc(p.name)}</h1>
+    </section>
+    <div class="board">
+      <div class="row" style="align-items:flex-end">
+        <div><div class="small" style="opacity:.75">가치 지수</div><div class="big">${fmtIdx(st.index)}</div></div>
+        <span class="verdict v-${st.verdict.key}">${st.verdict.label}</span>
+      </div>
+      <div class="cmp">
+        <div class="cell"><div class="k">지금 대기${st.lastWaitAt ? ' · ' + ago(st.lastWaitAt) : ''}</div><div class="v">${st.wait == null ? '–' : st.wait}<small> 분</small></div></div>
+        <div class="cell"><div class="k">기다릴 의향 (중앙값)</div><div class="v">${st.willing}<small> 분</small></div></div>
+      </div>
+      <p class="note">${note}</p>
+    </div>
+    <button class="btn btn-primary btn-block" data-go="#check-${p.id}">여기 줄 서 있어요 · 30초 인증</button>
+    <div class="panel">
+      <h2>얼마나 기다릴 수 있나</h2>
+      <p class="muted small" style="margin:0">평가 ${st.n}개 중 인증된 평가 ${st.verifiedN}개. 인증된 평가에 가중치를 더 주고, 평균 대신 중앙값을 써서 극단적인 값의 영향을 줄여요.</p>
+      <div class="hist" aria-label="기다릴 의향 분포">
+        ${bins.map((b, i) => `<div class="bar ${i === midBin ? 'mid' : ''}" style="height:${(b / maxBin * 100).toFixed(0)}%"><span>${b}</span></div>`).join('')}
+      </div>
+      <div class="hist-x">${['~30', '~60', '~90', '~120', '~150', '~180'].map(x => `<span>${x}분</span>`).join('')}</div>
+    </div>
+    <div class="panel">
+      <h2>최근 제보</h2>
+      <ul class="feed">
+        ${st.rs.slice(0, 8).map(r => `
+          <li>
+            <span>대기 <b class="num">${r.wait}분</b> · 의향 <b class="num">${r.willing}분</b>${r.seed ? '' : ' <span class="muted small">(내 평가)</span>'}</span>
+            <span class="badge-v b-${r.ver}">${VER_LABEL[r.ver]}</span>
+            <span class="when">${ago(r.ts)}</span>
+          </li>`).join('')}
+      </ul>
+    </div>`;
+}
+
+/* ───────── 화면: 웨이팅 인증 플로우 ───────── */
+let flow = null;
+function newFlow(pid) {
+  flow = { step: pid ? 1 : 0, pid: pid || null, ver: null, gpsMsg: null, wait: null, willing: 60, started: Date.now(), result: null };
+}
+function viewCheck() {
+  const f = flow;
+  const total = 4;
+  const bar = `<div class="steps" aria-hidden="true">${Array.from({ length: total }, (_, i) => `<i class="${i <= f.step ? 'on' : ''}"></i>`).join('')}</div>`;
+  const p = PLACES.find(x => x.id === f.pid);
+  const head = (eb, title) => `${bar}<div class="row"><p class="eyebrow">${eb}</p><span class="timer" id="timer">0초</span></div><h1>${title}</h1>`;
+
+  if (f.step === 0) return `${head('1 / 4 · 어디서 기다려요?', '줄 서 있는 가게를 골라주세요')}
+    <div class="pick">${PLACES.map(x => `
+      <button class="opt" data-pick="${x.id}"><div><div class="t">${esc(x.name)}</div><div class="s">${esc(x.menu)}</div></div><span class="r">${esc(x.cat)}</span></button>`).join('')}
+    </div>`;
+
+  if (f.step === 1) return `${head('2 / 4 · 웨이팅 인증', esc(p.name) + '에 줄 서 있는 거 맞죠?')}
+    <p class="lead">인증하면 평가가 더 크게 반영되고 포인트도 두 배예요.</p>
+    <div class="pick">
+      <button class="opt" data-ver="gps" aria-pressed="${f.ver === 'gps'}"><div><div class="t">📍 위치로 인증</div><div class="s">매장 ${GPS_RADIUS_M}m 안에 있으면 바로 인증</div></div><span class="r">가중치 1.0</span></button>
+      <label class="opt" for="receipt" aria-pressed="${f.ver === 'receipt'}" style="cursor:pointer"><div><div class="t">🎫 번호표·영수증 사진</div><div class="s">웨이팅 번호표나 영수증을 찍어 올려요</div></div><span class="r">가중치 1.2</span></label>
+      <input id="receipt" type="file" accept="image/*" capture="environment" hidden>
+      <button class="opt" data-ver="none" aria-pressed="${f.ver === 'none'}"><div><div class="t">인증 없이 남기기</div><div class="s">평가는 남지만 반영 비중이 낮아요</div></div><span class="r">가중치 0.4</span></button>
+    </div>
+    ${f.gpsMsg ? `<div class="status ${f.gpsMsg.ok ? 'good' : 'warn'}">${f.gpsMsg.text}</div>` : ''}
+    <button class="btn btn-primary btn-block" data-next ${f.ver ? '' : 'disabled'}>다음</button>`;
+
+  if (f.step === 2) return `${head('3 / 4 · 지금 대기', '안내받은 대기 시간은요?')}
+    <p class="lead">번호표나 직원 안내 기준으로 골라주세요.</p>
+    <div class="dial"><div class="val" id="waitVal">${f.wait == null ? '–' : f.wait}<small>분</small></div></div>
+    <div class="quick">${[10, 20, 30, 45, 60, 90, 120].map(m => `<button class="chip" data-wait="${m}" aria-pressed="${f.wait === m}">${m}분</button>`).join('')}</div>
+    <label for="waitRange" class="small muted">직접 조절 (최대 3시간)</label>
+    <input id="waitRange" type="range" min="0" max="${MAX_MIN}" step="5" value="${f.wait ?? 30}">
+    <button class="btn btn-primary btn-block" data-next ${f.wait == null ? 'disabled' : ''}>다음</button>`;
+
+  if (f.step === 3) return `${head('4 / 4 · 가치 평가', esc(p.menu) + ', 최대 몇 분까지 기다릴 수 있어요?')}
+    <p class="lead">맛 별점이 아니에요. 이걸 먹으려고 감수할 수 있는 최대 대기 시간이에요.</p>
+    <div class="dial"><div class="val" id="willVal">${f.willing}<small>분</small></div><div class="say" id="willSay">${willSay(f.willing)}</div></div>
+    <label for="willRange" class="small muted">0분 ~ 3시간</label>
+    <input id="willRange" type="range" min="0" max="${MAX_MIN}" step="5" value="${f.willing}">
+    <div class="ruler-scale"><span>0</span><span>60</span><span>120</span><span>180분</span></div>
+    <button class="btn btn-primary btn-block" data-submit>평가 남기기</button>`;
+
+  // 완료
+  const r = f.result;
+  return `${bar}
+    <div class="done">
+      <p class="eyebrow">${r.secs}초 만에 완료</p>
+      <div class="pts">+${r.pts}P</div>
+      <h1>${esc(p.name)} 평가가 반영됐어요</h1>
+      <p class="lead">가치 지수 ${fmtIdx(r.before)} → <b>${fmtIdx(r.after.index)}</b> · ${r.after.verdict.label}</p>
+      ${r.newBadges.length ? `<div class="status good">새 배지: ${r.newBadges.map(b => b.t).join(', ')}</div>` : ''}
+    </div>
+    <button class="btn btn-primary btn-block" data-go="#r-${p.id}">가게 지수 보기</button>
+    <button class="btn btn-ghost btn-block" data-go="#home">목록으로</button>`;
+}
+function willSay(m) {
+  if (m === 0) return '줄 서면 안 먹어요';
+  if (m <= 20) return '잠깐이면 기다릴게요';
+  if (m <= 45) return '이 정도는 괜찮아요';
+  if (m <= 90) return '꽤 기다릴 가치가 있어요';
+  if (m <= 135) return '여기는 줄 설 만한 곳';
+  return '인생 메뉴, 몇 시간이라도';
+}
+function haversine(a, b, c, d) {
+  const R = 6371000, t = x => x * Math.PI / 180;
+  const dLat = t(c - a), dLng = t(d - b);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(t(a)) * Math.cos(t(c)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function tryGps() {
+  const p = PLACES.find(x => x.id === flow.pid);
+  const fail = text => { flow.ver = null; flow.gpsMsg = { ok: false, text }; render(); };
+  if (!('geolocation' in navigator)) return fail('이 브라우저는 위치를 쓸 수 없어요. 번호표 사진으로 인증해주세요.');
+  flow.gpsMsg = { ok: true, text: '위치 확인 중…' }; render();
+  navigator.geolocation.getCurrentPosition(pos => {
+    const d = haversine(pos.coords.latitude, pos.coords.longitude, p.lat, p.lng);
+    if (d <= GPS_RADIUS_M) { flow.ver = 'gps'; flow.gpsMsg = { ok: true, text: `매장에서 ${Math.round(d)}m · 위치 인증 완료` }; render(); }
+    else fail(`매장에서 ${d >= 1000 ? (d / 1000).toFixed(1) + 'km' : Math.round(d) + 'm'} 떨어져 있어요. 번호표 사진으로 인증하거나 인증 없이 남길 수 있어요.`);
+  }, () => fail('위치 권한을 받지 못했어요. 번호표 사진으로 인증해주세요.'), { enableHighAccuracy: true, timeout: 8000 });
+}
+
+/* ───────── 배지 ───────── */
+const BADGES = [
+  { id: 'first',   t: '첫 줄서기',   s: '첫 평가 남기기',           ok: m => m.length >= 1 },
+  { id: 'honest',  t: '정직한 줄꾼', s: '인증된 평가 3개',           ok: m => m.filter(r => r.ver !== 'none').length >= 3 },
+  { id: 'pioneer', t: '성수 개척자', s: '서로 다른 가게 3곳 평가',     ok: m => new Set(m.map(r => r.rid)).size >= 3 },
+  { id: 'patient', t: '인내왕',      s: '120분 넘게 실제로 줄 서기',   ok: m => m.some(r => r.wait >= 120) },
+  { id: 'regular', t: '줄서기 단골', s: '평가 10개',                 ok: m => m.length >= 10 },
+  { id: 'scout',   t: '첫 제보자',   s: '대기 정보 없던 가게에 첫 제보', ok: m => m.some(r => r.firstFresh) },
+];
+
+function submit() {
+  const f = flow;
+  const before = stats(f.pid);
+  const prevBadges = BADGES.filter(b => b.ok(state.mine)).map(b => b.id);
+  const pts = f.ver === 'none' ? 10 : 20;
+  state.mine.push({ rid: f.pid, ts: Date.now(), ver: f.ver, wait: clamp(f.wait, 0, MAX_MIN), willing: clamp(f.willing, 0, MAX_MIN), firstFresh: before.wait == null });
+  state.points += pts;
+  save();
+  const after = stats(f.pid);
+  const newBadges = BADGES.filter(b => b.ok(state.mine) && !prevBadges.includes(b.id));
+  f.result = { pts, before: before.index, after, newBadges, secs: Math.round((Date.now() - f.started) / 1000) };
+  f.step = 4;
+}
+
+/* ───────── 화면: 내 기록 ───────── */
+function viewMe() {
+  const m = state.mine.slice().sort((a, b) => b.ts - a.ts);
+  const verified = m.filter(r => r.ver !== 'none').length;
+  return `
+    <section><p class="eyebrow">내 기록</p><h1>줄 서서 남긴 평가</h1></section>
+    <div class="stats">
+      <div class="stat"><div class="v">${state.points}</div><div class="k">포인트</div></div>
+      <div class="stat"><div class="v">${m.length}</div><div class="k">평가</div></div>
+      <div class="stat"><div class="v">${verified}</div><div class="k">인증</div></div>
+    </div>
+    <div class="panel">
+      <h2>배지</h2>
+      <div class="badges">${BADGES.map(b => `<div class="bdg ${b.ok(state.mine) ? '' : 'off'}"><div class="t">${b.ok(state.mine) ? '🏅 ' : ''}${b.t}</div><div class="s">${b.s}</div></div>`).join('')}</div>
+    </div>
+    <div class="panel">
+      <h2>평가 내역</h2>
+      ${m.length ? `<ul class="feed">${m.map(r => {
+        const p = PLACES.find(x => x.id === r.rid);
+        return `<li><span><b>${esc(p ? p.name : r.rid)}</b><br><span class="small">대기 <span class="num">${r.wait}분</span> · 의향 <span class="num">${r.willing}분</span></span></span><span class="badge-v b-${r.ver}">${VER_LABEL[r.ver]}</span><span class="when">${ago(r.ts)}</span></li>`;
+      }).join('')}</ul>` : `<p class="muted" style="margin:0">아직 평가가 없어요. 줄 서 있을 때 아래 노란 버튼을 눌러 30초 만에 남겨보세요.</p>`}
+    </div>
+    ${m.length ? `<button class="btn btn-ghost btn-block" id="reset">${resetArmed ? '한 번 더 누르면 내 기록이 모두 지워져요' : '내 기록 초기화'}</button>` : ''}`;
+}
+let resetArmed = false;
+
+/* ───────── 라우팅 & 렌더 ───────── */
+const app = document.getElementById('app');
+let timerId = null;
+function route() { return location.hash.slice(1) || 'home'; }
+function render() {
+  const r = route();
+  let html;
+  if (r.startsWith('r-')) html = viewPlace(r.slice(2));
+  else if (r === 'check' || r.startsWith('check-')) { if (!flow) newFlow(r.slice(6) || null); html = viewCheck(); }
+  else if (r === 'me') html = viewMe();
+  else html = viewHome();
+  app.innerHTML = `<div class="view" style="display:flex;flex-direction:column;gap:16px">${html}</div>`;
+  document.getElementById('back').hidden = r === 'home' || r === 'me';
+  document.getElementById('tab-home').setAttribute('aria-current', r === 'home' ? 'page' : 'false');
+  document.getElementById('tab-me').setAttribute('aria-current', r === 'me' ? 'page' : 'false');
+  document.getElementById('fab').classList.toggle('off', r.startsWith('check'));
+  bindView();
+}
+function go(h) { if (location.hash === h) render(); else location.hash = h; }
+window.addEventListener('hashchange', () => {
+  const r = route();
+  if (!r.startsWith('check')) flow = null;
+  else { flow = null; }
+  resetArmed = false;
+  render();
+  window.scrollTo(0, 0);
+});
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 2200);
+}
+
+function bindView() {
+  clearInterval(timerId);
+  const timer = document.getElementById('timer');
+  if (timer && flow) {
+    const tick = () => { timer.textContent = Math.round((Date.now() - flow.started) / 1000) + '초'; };
+    tick(); timerId = setInterval(tick, 1000);
+  }
+  const wr = document.getElementById('waitRange');
+  if (wr) wr.addEventListener('input', () => {
+    flow.wait = +wr.value;
+    document.getElementById('waitVal').innerHTML = flow.wait + '<small>분</small>';
+    document.querySelectorAll('[data-wait]').forEach(c => c.setAttribute('aria-pressed', +c.dataset.wait === flow.wait));
+    app.querySelector('[data-next]').disabled = false;
+  });
+  const wl = document.getElementById('willRange');
+  if (wl) wl.addEventListener('input', () => {
+    flow.willing = +wl.value;
+    document.getElementById('willVal').innerHTML = flow.willing + '<small>분</small>';
+    document.getElementById('willSay').textContent = willSay(flow.willing);
+  });
+  const rc = document.getElementById('receipt');
+  if (rc) rc.addEventListener('change', () => {
+    if (rc.files && rc.files[0]) { flow.ver = 'receipt'; flow.gpsMsg = { ok: true, text: '사진을 받았어요 · 번호표 인증 (정식 버전에서 자동 판독 예정)' }; render(); }
+  });
+}
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('button, [data-go]');
+  if (!el) return;
+  if (el.id === 'back') { history.length > 1 ? history.back() : go('#home'); return; }
+  if (el.dataset.go) { e.preventDefault(); go(el.dataset.go); return; }
+  if (el.dataset.sort) { sortBy = el.dataset.sort; render(); return; }
+  if (el.dataset.pick) { flow.pid = el.dataset.pick; flow.step = 1; render(); return; }
+  if (el.dataset.ver) {
+    if (el.dataset.ver === 'gps') tryGps();
+    else { flow.ver = 'none'; flow.gpsMsg = null; render(); }
+    return;
+  }
+  if (el.dataset.wait) { flow.wait = +el.dataset.wait; render(); return; }
+  if (el.hasAttribute('data-next')) { flow.step++; render(); window.scrollTo(0, 0); return; }
+  if (el.hasAttribute('data-submit')) { submit(); render(); window.scrollTo(0, 0); toast('평가를 남겼어요'); return; }
+  if (el.id === 'reset') {
+    if (!resetArmed) { resetArmed = true; render(); return; }
+    state.mine = []; state.points = 0; save(); resetArmed = false; render(); toast('내 기록을 지웠어요');
+  }
+});
+
+render();
+
+/* PWA: 서비스 워커는 지원되는 환경에서만 등록 */
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+})();
+</script>
+</body>
+</html>
